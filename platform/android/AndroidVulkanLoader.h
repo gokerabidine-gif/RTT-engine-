@@ -11,4 +11,8 @@ namespace RHI::Android {
 // all Vulkan function pointers obtained through this loader depend on it.
 PFN_vkGetInstanceProcAddr loadVulkanGetInstanceProcAddr();
 
+// Checks a global instance extension before VkInstance creation. This is
+// used to fail early when VK_KHR_android_surface is unavailable.
+bool hasVulkanInstanceExtension(const char* extensionName);
+
 } // namespace RHI::Android
