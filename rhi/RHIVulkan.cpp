@@ -262,6 +262,10 @@ void loadVulkanFunctions(VkInstance inst, VkDevice dev) {
     if (dev) {
         PFN_vkGetDeviceProcAddr dpa =
             (PFN_vkGetDeviceProcAddr)gpa(inst, "vkGetDeviceProcAddr");
+        if (!dpa) {
+            std::cerr << "[RHI-Vk] Failed to load vkGetDeviceProcAddr\\n";
+            return;
+        }
         #define X(name) if (!name) name = (PFN_##name)dpa(dev, #name);
         VK_FUNC_LIST
         #undef X
@@ -488,6 +492,17 @@ public:
         VK_FUNC_LIST
         #undef X
 
+        // Fail cleanly if the loader did not expose the core entry points used
+        // by the instance/device bootstrap. Never call a null Vulkan function.
+        if (!vkDestroyInstance || !vkEnumeratePhysicalDevices ||
+            !vkEnumerateDeviceExtensionProperties || !vkGetPhysicalDeviceProperties ||
+            !vkGetPhysicalDeviceFeatures2 || !vkGetPhysicalDeviceQueueFamilyProperties ||
+            !vkGetPhysicalDeviceSurfaceSupportKHR || !vkCreateDevice ||
+            !vkDestroySurfaceKHR) {
+            std::cerr << "[RHI-Vk] Required Vulkan instance functions are unavailable\\n";
+            return false;
+        }
+
         // Surface
         if (glfwCreateWindowSurface(m_instance, m_window, nullptr, &m_surface) != VK_SUCCESS) {
             std::cerr << "[RHI-Vk] Failed to create surface\n"; return false;
@@ -582,6 +597,10 @@ public:
         VkPhysicalDeviceFeatures2 supported{};
         supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         supported.pNext = &supported13;
+        if (!vkGetPhysicalDeviceFeatures2) {
+            std::cerr << "[RHI-Vk] vkGetPhysicalDeviceFeatures2 is unavailable\\n";
+            return false;
+        }
         vkGetPhysicalDeviceFeatures2(m_physical, &supported);
         if (!supported13.dynamicRendering || !supported13.synchronization2 ||
             !supported12.runtimeDescriptorArray ||
