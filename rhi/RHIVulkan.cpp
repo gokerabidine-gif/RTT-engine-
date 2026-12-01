@@ -8,6 +8,7 @@
  */
 #include "RHI.h"
 #include "RHIMath.h"
+#define VK_NO_PROTOTYPES
 #if defined(__ANDROID__)
 #ifndef VK_USE_PLATFORM_ANDROID_KHR
 #define VK_USE_PLATFORM_ANDROID_KHR
@@ -18,7 +19,6 @@
 #endif
 #include "lighting/LightData.h"   // shared std430 GPULightData / LightUBO (suggestions.txt #1)
 
-#define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 #if !defined(__ANDROID__)
 #include <GLFW/glfw3.h>
