@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstdint>
+
+struct AInputEvent;
+
 // Android NativeActivity lifecycle bridge. Compile only in the Android NDK
 // target together with android_native_app_glue.c.
 struct android_app;
