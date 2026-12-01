@@ -25,6 +25,10 @@ public:
     bool attach(android_app* app);
     void detach();
 
+    // Pump one android_native_app_glue event. The caller owns frame pacing and
+    // must render only while resumed() and window() are both valid.
+    int pollEvents(int timeoutMillis);
+
     ANativeWindow* window() const { return m_window; }
     int width() const;
     int height() const;
