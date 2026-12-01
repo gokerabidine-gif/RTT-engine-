@@ -2,6 +2,7 @@
 #include <glm/glm.hpp>
 #include <functional>
 #include <unordered_map>
+#include <vector>
 #include <GLFW/glfw3.h>
 
 namespace Input {
@@ -111,8 +112,17 @@ namespace Input {
     private:
         InputManager();
         ~InputManager();
+        struct NativeEvent {
+            enum class Type { Key, PointerButton, PointerMove, Scroll };
+            Type type;
+            int code = 0;
+            bool pressed = false;
+            float x = 0.0f;
+            float y = 0.0f;
+        };
         void updateInternal(float deltaSeconds, bool pollDesktopEvents);
-        
+        std::vector<NativeEvent> m_pendingNativeEvents;
+
         // GLFW callbacks
         static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
         static void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
