@@ -141,6 +141,7 @@ constexpr const char* kApiConfigFile = "graphics_api.cfg";
     X(vkCreateInstance) \
     X(vkDestroyInstance) \
     X(vkEnumeratePhysicalDevices) \
+    X(vkEnumerateDeviceExtensionProperties) \
     X(vkGetPhysicalDeviceProperties) \
     X(vkGetPhysicalDeviceFeatures2) \
     X(vkGetPhysicalDeviceQueueFamilyProperties) \
@@ -514,6 +515,26 @@ public:
             return false;
         }
         std::cout << "[RHI-Vk] GPU: " << physProps.deviceName << std::endl;
+
+        // Verify the swapchain extension before requesting it at device creation.
+        uint32_t deviceExtCount = 0;
+        if (vkEnumerateDeviceExtensionProperties(m_physical, nullptr, &deviceExtCount, nullptr) != VK_SUCCESS) {
+            std::cerr << "[RHI-Vk] Failed to enumerate device extensions\\n";
+            return false;
+        }
+        std::vector<VkExtensionProperties> deviceExts(deviceExtCount);
+        if (vkEnumerateDeviceExtensionProperties(m_physical, nullptr, &deviceExtCount, deviceExts.data()) != VK_SUCCESS) {
+            std::cerr << "[RHI-Vk] Failed to read device extensions\\n";
+            return false;
+        }
+        const bool hasSwapchain = std::any_of(deviceExts.begin(), deviceExts.end(),
+            [](const VkExtensionProperties& ext) {
+                return std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
+            });
+        if (!hasSwapchain) {
+            std::cerr << "[RHI-Vk] VK_KHR_swapchain is not supported by the selected GPU\\n";
+            return false;
+        }
 
         // Queue family — look for BOTH a graphics+present family AND a
         // dedicated compute-only (ACE) family so we can run Nanite LOD
@@ -3523,6 +3544,10 @@ private:
         vkGetPhysicalDeviceSurfaceFormatsKHR(m_physical, m_surface, &fmtCount, nullptr);
         std::vector<VkSurfaceFormatKHR> fmts(fmtCount);
         vkGetPhysicalDeviceSurfaceFormatsKHR(m_physical, m_surface, &fmtCount, fmts.data());
+        if (fmts.empty()) {
+            std::cerr << "[RHI-Vk] Surface exposes no compatible swapchain formats\\n";
+            return false;
+        }
         m_swapFormat = fmts[0].format;
         m_colorSpace = fmts[0].colorSpace;
 
@@ -3530,12 +3555,24 @@ private:
         vkGetPhysicalDeviceSurfacePresentModesKHR(m_physical, m_surface, &presentModeCount, nullptr);
         std::vector<VkPresentModeKHR> modes(presentModeCount);
         vkGetPhysicalDeviceSurfacePresentModesKHR(m_physical, m_surface, &presentModeCount, modes.data());
+        if (modes.empty()) {
+            std::cerr << "[RHI-Vk] Surface exposes no presentation modes\\n";
+            return false;
+        }
         m_presentMode = VK_PRESENT_MODE_FIFO_KHR;
         for (auto m : modes) if (m == VK_PRESENT_MODE_MAILBOX_KHR) { m_presentMode = m; break; }
 
         uint32_t imageCount = caps.minImageCount + 1;
         if (caps.maxImageCount > 0 && imageCount > caps.maxImageCount)
             imageCount = caps.maxImageCount;
+
+        const VkImageUsageFlags requiredUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+                                                | VK_IMAGE_USAGE_TRANSFER_DST_BIT
+                                                | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        if ((caps.supportedUsageFlags & requiredUsage) != requiredUsage) {
+            std::cerr << "[RHI-Vk] Surface does not support the swapchain image usage required by this renderer\\n";
+            return false;
+        }
 
         VkSwapchainCreateInfoKHR scCI{};
         scCI.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
