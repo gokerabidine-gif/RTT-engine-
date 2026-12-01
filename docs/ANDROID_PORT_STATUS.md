@@ -1,0 +1,40 @@
+# Android Port Status
+
+Target branch: `android-port`
+Source branch: `ENGINE`
+
+## Scope protection
+
+This port must not intentionally alter gameplay rules, character movement, animation selection, physics, collision behavior, world assets, material definitions, lighting values, or quality presets. Platform-specific work belongs behind platform/rendering interfaces. Any unavoidable visual or performance difference on Android must be measured and reported, not hidden by silently lowering quality.
+
+## Verified blockers in the current source
+
+- The build is a Linux Makefile build. It links GLFW, desktop OpenGL (`-lGL`), X11, GLEW, OpenAL, Assimp, JsonCpp, curl, and Vulkan.
+- `rhi/RHIGL.cpp` creates a GLFW desktop window and explicitly requests an OpenGL 4.5 core context.
+- `src/editor_main.cpp` obtains a `GLFWwindow*`, initializes the GLFW/OpenGL ImGui backends, uses desktop GL state calls, polls GLFW window dimensions, and swaps GLFW buffers.
+- `rhi/RHI.h` exposes `GLFWwindow*` in the RHI interface, so the platform/window abstraction is not yet platform-neutral.
+- `renderer/Renderer.cpp` uses desktop OpenGL features including persistent buffer storage (OpenGL 4.4), multi-draw indirect, and sync objects. A GLES build cannot simply reuse this implementation unchanged.
+- The current editor entry point explicitly falls back from Vulkan to OpenGL unless `RTT_EDITOR_VULKAN_SWAPCHAIN` is defined. The Vulkan RHI itself uses GLFW window creation and GLFW surface helpers; this is not an Android NativeActivity/VkAndroidSurfaceKHR path.
+- Input currently uses GLFW keyboard/mouse callbacks. Android touch and lifecycle events have no implementation in the inspected input manager.
+- The repository has no Android Gradle project, AndroidManifest, NDK CMake project, or Android entry point on the inspected branch.
+
+## Required port stages
+
+1. Add an Android application shell (Gradle, manifest, NDK toolchain, ARM64 ABI, NativeActivity or GameActivity entry point) and package the original assets.
+2. Introduce a platform-window/input boundary so Android surface lifecycle and touch events do not leak into gameplay code. Keep desktop GLFW behavior intact.
+3. Implement Vulkan Android instance extensions and Android surface creation, swapchain lifecycle, resize/orientation handling, and device feature checks.
+4. Integrate the engine's scene renderer with the Vulkan backend. This is the major unresolved engineering task: the existing renderer and editor UI are currently desktop OpenGL/GLFW-centric. Do not claim Vulkan support for the complete game until the full scene, shaders, resources, and UI are actually routed through it.
+5. Add touch controls as an input adapter to the existing gameplay actions; do not rewrite movement or physics to make the controls work.
+6. Build ARM64 APKs in CI, run automated tests, then validate on a physical Android GPU. Record unsupported features and image/performance differences before declaring completion.
+
+## Acceptance checks
+
+- The original desktop `ENGINE` branch remains unchanged.
+- Android build uses ARM64 and Vulkan Android surface/swapchain.
+- Existing movement, animation, physics, collision, world, and asset code is reused rather than replaced with simplified substitutes.
+- No automatic quality reduction or gameplay simplification is introduced.
+- A successful Gradle/NDK build and a real device launch are both required before calling the APK complete.
+
+## Current state
+
+This document records source inspection only. It is not an Android implementation and no APK has been built yet.
