@@ -84,3 +84,18 @@ Do not add an Android Gradle target that merely packages a placeholder. First in
 
 
 - Added `platform/android/AndroidVulkanSurface.h/.cpp`: an Android-only helper that resolves `vkCreateAndroidSurfaceKHR` from the instance and creates a Vulkan surface from an `ANativeWindow`. It validates null inputs and a missing function pointer. The caller still must enable `VK_KHR_android_surface`, own the Android window lifecycle, and destroy the surface correctly. This helper is not yet wired into `RHIVulkan` or the application loop, and has not been NDK-compiled.
+
+
+## Editor entry-point audit (2026-12-01)
+
+A focused inspection of `src/editor_main.cpp` confirms that the desktop editor startup is not a viable Android entry point:
+
+- It directly includes GLAD and GLFW headers, plus desktop ImGui GLFW/OpenGL3 backends.
+- It creates the RHI using the desktop `initialize(width, height, title)` call, then requires a non-null `GLFWwindow*`.
+- It calls `glEnable`, `glfwGetWindowSize`, and `glfwSwapBuffers` in the editor frame hook.
+- The UI frame callback passes the GLFW window into viewport UI rendering.
+- The entry point uses desktop-only crash/debug facilities such as `execinfo.h` and `cxxabi.h`.
+
+Consequently, the Android app needs a separate native entry point and a platform-specific frame/UI path; trying to compile this editor entry point for Android by adding include guards would not preserve its behavior. The existing desktop editor entry point must remain unchanged during the Android work.
+
+This is source inspection only; no Android compilation or device test has been performed.
