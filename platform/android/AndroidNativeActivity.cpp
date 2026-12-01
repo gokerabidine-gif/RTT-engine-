@@ -65,6 +65,9 @@ void NativeActivityBridge::onAppCommand(android_app* app, int32_t command) {
         break;
     case APP_CMD_PAUSE:
         self->m_resumed = false;
+        // Drop any held native key/touch state so a pause cannot leave a
+        // movement or fire action stuck when the activity resumes.
+        Input::InputManager::getInstance().initializePlatform();
         break;
     default:
         break;
