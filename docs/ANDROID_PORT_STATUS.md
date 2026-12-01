@@ -38,3 +38,18 @@ This port must not intentionally alter gameplay rules, character movement, anima
 ## Current state
 
 This document records source inspection only. It is not an Android implementation and no APK has been built yet.
+
+## Additional Vulkan backend audit
+
+The existing Vulkan backend is a useful starting point, but it is not an Android port yet:
+
+- `rhi/RHIVulkan.cpp` includes GLFW and uses `glfwInit`, `glfwVulkanSupported`, `glfwCreateWindow`, `glfwGetRequiredInstanceExtensions`, `glfwCreateWindowSurface`, and GLFW framebuffer-size queries. Android must instead obtain and track an Android native window and create a `VkSurfaceKHR` using the Android surface extension.
+- Instance creation currently asks GLFW for its extension list and hardcodes Vulkan API 1.3. Android needs explicit Android WSI extensions and a runtime API/extension/feature check.
+- Device creation unconditionally enables Vulkan 1.2 descriptor-indexing/update-after-bind features and Vulkan 1.3 dynamic-rendering/synchronization2 plus timeline semaphores. The backend does not first query that complete feature set and reject unsupported devices with a useful diagnostic.
+- The backend assumes a graphics+present queue is found, then immediately indexes the physical-device list. Android initialization must safely handle zero devices, no present-capable queue, surface format changes, and Activity pause/resume.
+- The Vulkan backend has offscreen scene-rendering and swapchain-scene APIs, but the existing main editor/engine entry points and many engine render systems still call desktop GL directly. A working Vulkan swapchain is therefore not proof that the full RTT world renderer has been ported.
+- The current Vulkan source describes parts of its shader/data path as GLSL 4.6/bindless. Shader compilation, descriptor limits, texture indexing, compute dispatch limits, and memory behavior must be validated against the actual Android GPU before claiming feature parity.
+
+## Immediate next implementation boundary
+
+Do not add a placeholder Android launcher that merely clears the screen. The first code change should be a separately testable Android Vulkan platform backend (surface lifecycle + swapchain + resize/pause/resume), with the desktop GLFW backend left untouched. It should be merged into the engine only after it builds against the NDK and passes a device-side surface/present test. Full scene rendering and touch-action mapping follow as separate stages.
