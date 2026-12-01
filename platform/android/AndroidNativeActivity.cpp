@@ -7,6 +7,8 @@
 #include <android/input.h>
 #include <android/looper.h>
 
+#include <utility>
+
 namespace RHI::Android {
 
 NativeActivityBridge::~NativeActivityBridge() {
@@ -41,7 +43,15 @@ int NativeActivityBridge::pollEvents(int timeoutMillis) {
     return result;
 }
 
+void NativeActivityBridge::setWindowCallbacks(WindowCreatedCallback onCreated,
+                                               WindowDestroyedCallback onDestroyed) {
+    m_onWindowCreated = std::move(onCreated);
+    m_onWindowDestroyed = std::move(onDestroyed);
+    if (m_window && m_onWindowCreated) m_onWindowCreated(m_window);
+}
+
 void NativeActivityBridge::detach() {
+    if (m_window && m_onWindowDestroyed) m_onWindowDestroyed();
     if (m_app && m_app->userData == this) {
         m_app->userData = m_previousUserData;
         m_app->onAppCmd = m_previousAppCommand;
@@ -73,11 +83,20 @@ void NativeActivityBridge::onAppCommand(android_app* app, int32_t command) {
 
     switch (command) {
     case APP_CMD_INIT_WINDOW:
+        if (self->m_window && self->m_onWindowDestroyed)
+            self->m_onWindowDestroyed();
         if (self->m_window) ANativeWindow_release(self->m_window);
         self->m_window = app->window;
-        if (self->m_window) ANativeWindow_acquire(self->m_window);
+        if (self->m_window) {
+            ANativeWindow_acquire(self->m_window);
+            if (self->m_onWindowCreated) self->m_onWindowCreated(self->m_window);
+        }
         break;
     case APP_CMD_TERM_WINDOW:
+        // Tear down the Vulkan surface/swapchain before releasing the native
+        // window; a VkSurfaceKHR must not outlive its ANativeWindow.
+        if (self->m_window && self->m_onWindowDestroyed)
+            self->m_onWindowDestroyed();
         if (self->m_window) ANativeWindow_release(self->m_window);
         self->m_window = nullptr;
         break;
