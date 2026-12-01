@@ -826,7 +826,26 @@ public:
     }
 
     void shutdown() override {
-        if (!m_device) return;
+        // Initialization can fail after creating the instance or WSI surface
+        // but before a logical device exists. Release those partial handles
+        // too; Android may receive TERM_WINDOW immediately after such a failure.
+        if (!m_device) {
+            if (m_surface && m_instance && vkDestroySurfaceKHR) {
+                vkDestroySurfaceKHR(m_instance, m_surface, nullptr);
+                m_surface = VK_NULL_HANDLE;
+            }
+            if (m_instance && vkDestroyInstance) {
+                vkDestroyInstance(m_instance, nullptr);
+                m_instance = VK_NULL_HANDLE;
+            }
+#if !defined(__ANDROID__)
+            if (m_window) { glfwDestroyWindow(m_window); m_window = nullptr; }
+            glfwTerminate();
+#else
+            m_androidWindow = nullptr; // borrowed from NativeActivityBridge
+#endif
+            return;
+        }
         vkDeviceWaitIdle(m_device);
 
         // Shut down ImGui Vulkan backend before destroying the device
