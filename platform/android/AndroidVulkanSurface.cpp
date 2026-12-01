@@ -2,18 +2,20 @@
 
 namespace RHI::Android {
 
-VkResult createAndroidSurface(VkInstance instance,
+VkResult createAndroidSurface(PFN_vkGetInstanceProcAddr getInstanceProcAddr,
+                              VkInstance instance,
                               ANativeWindow* window,
                               const VkAllocationCallbacks* allocator,
                               VkSurfaceKHR* outSurface) {
     if (outSurface) *outSurface = VK_NULL_HANDLE;
-    if (instance == VK_NULL_HANDLE || window == nullptr || outSurface == nullptr) {
+    if (getInstanceProcAddr == nullptr || instance == VK_NULL_HANDLE ||
+        window == nullptr || outSurface == nullptr) {
         return VK_ERROR_INITIALIZATION_FAILED;
     }
 
     const auto createSurface =
         reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
-            vkGetInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
+            getInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
 
     if (createSurface == nullptr) {
         return VK_ERROR_EXTENSION_NOT_PRESENT;
@@ -26,6 +28,14 @@ VkResult createAndroidSurface(VkInstance instance,
     createInfo.window = window;
 
     return createSurface(instance, &createInfo, allocator, outSurface);
+}
+
+VkResult createAndroidSurface(VkInstance instance,
+                              ANativeWindow* window,
+                              const VkAllocationCallbacks* allocator,
+                              VkSurfaceKHR* outSurface) {
+    return createAndroidSurface(vkGetInstanceProcAddr, instance, window,
+                                allocator, outSurface);
 }
 
 } // namespace RHI::Android
