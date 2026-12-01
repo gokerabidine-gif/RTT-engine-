@@ -142,6 +142,7 @@ constexpr const char* kApiConfigFile = "graphics_api.cfg";
     X(vkDestroyInstance) \
     X(vkEnumeratePhysicalDevices) \
     X(vkGetPhysicalDeviceProperties) \
+    X(vkGetPhysicalDeviceFeatures2) \
     X(vkGetPhysicalDeviceQueueFamilyProperties) \
     X(vkGetPhysicalDeviceMemoryProperties) \
     X(vkGetPhysicalDeviceSurfaceSupportKHR) \
@@ -493,19 +494,32 @@ public:
 
         // Physical device
         uint32_t devCount = 0;
-        vkEnumeratePhysicalDevices(m_instance, &devCount, nullptr);
+        if (vkEnumeratePhysicalDevices(m_instance, &devCount, nullptr) != VK_SUCCESS || devCount == 0) {
+            std::cerr << "[RHI-Vk] No Vulkan physical devices found\\n";
+            return false;
+        }
         std::vector<VkPhysicalDevice> physDevs(devCount);
-        vkEnumeratePhysicalDevices(m_instance, &devCount, physDevs.data());
+        if (vkEnumeratePhysicalDevices(m_instance, &devCount, physDevs.data()) != VK_SUCCESS || devCount == 0) {
+            std::cerr << "[RHI-Vk] Failed to enumerate Vulkan physical devices\\n";
+            return false;
+        }
         m_physical = physDevs[0];
 
-        VkPhysicalDeviceProperties physProps;
+        VkPhysicalDeviceProperties physProps{};
         vkGetPhysicalDeviceProperties(m_physical, &physProps);
+        if (VK_API_VERSION_MAJOR(physProps.apiVersion) < 1 ||
+            (VK_API_VERSION_MAJOR(physProps.apiVersion) == 1 && VK_API_VERSION_MINOR(physProps.apiVersion) < 3)) {
+            std::cerr << "[RHI-Vk] Vulkan 1.3 is required by this backend; device reports "
+                      << VK_VERSION_MAJOR(physProps.apiVersion) << "." << VK_VERSION_MINOR(physProps.apiVersion) << "\\n";
+            return false;
+        }
         std::cout << "[RHI-Vk] GPU: " << physProps.deviceName << std::endl;
 
         // Queue family — look for BOTH a graphics+present family AND a
         // dedicated compute-only (ACE) family so we can run Nanite LOD
         // selection, cluster culling and FSR3 temporal resolve on a separate
         // async compute queue that overlaps graphics rendering.
+        m_queueFamily = UINT32_MAX;
         uint32_t qfCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(m_physical, &qfCount, nullptr);
         std::vector<VkQueueFamilyProperties> qfProps(qfCount);
@@ -524,6 +538,10 @@ public:
                 m_computeQueueFamily = i;
             }
         }
+        if (m_queueFamily == UINT32_MAX) {
+            std::cerr << "[RHI-Vk] No graphics queue with surface presentation support\\n";
+            return false;
+        }
         // Fallback: if no dedicated compute-only family exists, reuse the
         // graphics family — work still runs, just not in parallel.
         if (m_computeQueueFamily == UINT32_MAX)
@@ -535,6 +553,27 @@ public:
         // descriptorBindingPartiallyBound, and the *UpdateAfterBind variants so
         // the descriptor set can be updated at any time (including while bound).
         const char* devExts[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+        VkPhysicalDeviceVulkan13Features supported13{};
+        supported13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+        VkPhysicalDeviceVulkan12Features supported12{};
+        supported12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+        supported13.pNext = &supported12;
+        VkPhysicalDeviceFeatures2 supported{};
+        supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        supported.pNext = &supported13;
+        vkGetPhysicalDeviceFeatures2(m_physical, &supported);
+        if (!supported13.dynamicRendering || !supported13.synchronization2 ||
+            !supported12.runtimeDescriptorArray ||
+            !supported12.shaderSampledImageArrayNonUniformIndexing ||
+            !supported12.descriptorBindingPartiallyBound ||
+            !supported12.descriptorBindingSampledImageUpdateAfterBind ||
+            !supported12.descriptorBindingStorageBufferUpdateAfterBind ||
+            !supported12.descriptorBindingUniformBufferUpdateAfterBind ||
+            !supported12.timelineSemaphore) {
+            std::cerr << "[RHI-Vk] GPU is missing one or more required Vulkan 1.2/1.3 features\\n";
+            return false;
+        }
+
         VkPhysicalDeviceVulkan13Features features13{};
         features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
         features13.dynamicRendering = VK_TRUE;
