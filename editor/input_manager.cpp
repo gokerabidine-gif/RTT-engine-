@@ -1,4 +1,5 @@
 #include "input_manager.h"
+#include <GLFW/glfw3.h>
 #include <iostream>
 #include <imgui_impl_glfw.h> // for ImGui_ImplGlfw_KeyCallback / MouseButtonCallback / CursorPosCallback / ScrollCallback
 
