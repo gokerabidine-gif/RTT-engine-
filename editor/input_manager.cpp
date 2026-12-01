@@ -91,21 +91,22 @@ void InputManager::initializePlatform() {
 }
 
 void InputManager::shutdown() {
-    static bool alreadyShutdown = false;
-    if (alreadyShutdown) return;
-    alreadyShutdown = true;
-
     if (m_window) {
         glfwSetKeyCallback(m_window, nullptr);
         glfwSetMouseButtonCallback(m_window, nullptr);
         glfwSetCursorPosCallback(m_window, nullptr);
         glfwSetScrollCallback(m_window, nullptr);
+        glfwSetWindowUserPointer(m_window, nullptr);
         m_window = nullptr;
     }
+    m_pendingNativeEvents.clear();
+    m_inputState = InputState{};
     m_keyBindings.clear();
     m_mousePressBindings.clear();
     m_mouseReleaseBindings.clear();
-    
+    m_wantCaptureKeyboard = false;
+    m_wantCaptureMouse = false;
+
     std::cout << "[InputManager] Shutdown" << std::endl;
 }
 
