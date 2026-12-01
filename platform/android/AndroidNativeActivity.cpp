@@ -18,6 +18,9 @@ bool NativeActivityBridge::attach(android_app* app) {
     if (m_app == app) return true;
 
     m_app = app;
+    m_previousUserData = app->userData;
+    m_previousAppCommand = app->onAppCmd;
+    m_previousInputEvent = app->onInputEvent;
     app->userData = this;
     app->onAppCmd = &NativeActivityBridge::onAppCommand;
     app->onInputEvent = &NativeActivityBridge::onInputEvent;
@@ -40,10 +43,13 @@ int NativeActivityBridge::pollEvents(int timeoutMillis) {
 
 void NativeActivityBridge::detach() {
     if (m_app && m_app->userData == this) {
-        m_app->userData = nullptr;
-        m_app->onAppCmd = nullptr;
-        m_app->onInputEvent = nullptr;
+        m_app->userData = m_previousUserData;
+        m_app->onAppCmd = m_previousAppCommand;
+        m_app->onInputEvent = m_previousInputEvent;
     }
+    m_previousUserData = nullptr;
+    m_previousAppCommand = nullptr;
+    m_previousInputEvent = nullptr;
     if (m_window) {
         ANativeWindow_release(m_window);
         m_window = nullptr;
