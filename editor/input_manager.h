@@ -62,12 +62,24 @@ namespace Input {
     public:
         static InputManager& getInstance();
         
-        // Initialize with GLFW window
+        // Initialize with a desktop GLFW window.
         void initialize(GLFWwindow* window);
+
+        // Initialize platform-neutral input state for a native event loop.
+        void initializePlatform();
         void shutdown();
-        
-        // Update input state (call once per frame)
+
+        // Desktop update: polls GLFW and uses its monotonic clock.
         void update();
+
+        // Native update: no GLFW polling or platform clock access.
+        void update(float deltaSeconds);
+
+        // Feed normalized events from a native platform adapter.
+        void injectKeyState(KeyCode key, bool pressed);
+        void injectPointerButton(MouseButton button, bool pressed);
+        void injectPointerPosition(float x, float y);
+        void injectScroll(float x, float y);
         
         // Get current input state
         const InputState& getInputState() const { return m_inputState; }
@@ -99,6 +111,7 @@ namespace Input {
     private:
         InputManager();
         ~InputManager();
+        void updateInternal(float deltaSeconds, bool pollDesktopEvents);
         
         // GLFW callbacks
         static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
