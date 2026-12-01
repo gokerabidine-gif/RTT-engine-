@@ -69,6 +69,7 @@ InputManager::~InputManager() {
 
 void InputManager::initialize(GLFWwindow* window) {
     m_window = window;
+    m_pendingNativeEvents.clear();
     
     // Set GLFW callbacks
     glfwSetKeyCallback(window, keyCallback);
@@ -80,6 +81,13 @@ void InputManager::initialize(GLFWwindow* window) {
     glfwSetWindowUserPointer(window, this);
     
     std::cout << "[InputManager] Initialized" << std::endl;
+}
+
+void InputManager::initializePlatform() {
+    m_window = nullptr;
+    m_pendingNativeEvents.clear();
+    m_inputState = InputState{};
+    std::cout << "[InputManager] Initialized for native platform events" << std::endl;
 }
 
 void InputManager::shutdown() {
@@ -102,38 +110,98 @@ void InputManager::shutdown() {
 }
 
 void InputManager::update() {
-    // Per-frame delta time from GLFW's monotonic clock. Replaces the hardcoded
-    // 0.016f "approximate" dt that clamped held-action timing and mis-stepped
-    // on paused / variable-timestep frames. Implausible deltas (pause / hang)
-    // fall back to a 60Hz step so a held binding never injects a huge spike.
+    // Desktop timing remains driven by GLFW's monotonic clock.
     static double lastTime = glfwGetTime();
     const double now = glfwGetTime();
     float dt = static_cast<float>(now - lastTime);
     if (dt <= 0.0f || dt > 0.25f) dt = 0.016667f;
     lastTime = now;
+    updateInternal(dt, true);
+}
 
-    // Store previous state
+void InputManager::update(float deltaSeconds) {
+    updateInternal(deltaSeconds, false);
+}
+
+void InputManager::injectKeyState(KeyCode key, bool pressed) {
+    NativeEvent event{};
+    event.type = NativeEvent::Type::Key;
+    event.code = key;
+    event.pressed = pressed;
+    m_pendingNativeEvents.push_back(event);
+}
+
+void InputManager::injectPointerButton(MouseButton button, bool pressed) {
+    NativeEvent event{};
+    event.type = NativeEvent::Type::PointerButton;
+    event.code = static_cast<int>(button);
+    event.pressed = pressed;
+    m_pendingNativeEvents.push_back(event);
+}
+
+void InputManager::injectPointerPosition(float x, float y) {
+    NativeEvent event{};
+    event.type = NativeEvent::Type::PointerMove;
+    event.x = x;
+    event.y = y;
+    m_pendingNativeEvents.push_back(event);
+}
+
+void InputManager::injectScroll(float x, float y) {
+    NativeEvent event{};
+    event.type = NativeEvent::Type::Scroll;
+    event.x = x;
+    event.y = y;
+    m_pendingNativeEvents.push_back(event);
+}
+
+void InputManager::updateInternal(float dt, bool pollDesktopEvents) {
+    if (dt <= 0.0f || dt > 0.25f) dt = 0.016667f;
+
+    // Snapshot the prior state before applying events so press/release edges
+    // remain visible for exactly this frame on both desktop and native input.
     m_inputState.previousKeys = m_inputState.currentKeys;
     m_inputState.previousMouseButtons = m_inputState.currentMouseButtons;
-    
-    // reset mouse delta and scroll for this frame
     m_inputState.mouseDelta = glm::vec2(0.0f);
     m_inputState.scrollDelta = glm::vec2(0.0f);
-    
-    // Poll events to trigger callbacks
-    glfwPollEvents();
-    
-    // Process key bindings
+
+    if (pollDesktopEvents && m_window) glfwPollEvents();
+
+    // Apply queued native events after the state snapshot. Android touch can
+    // be mapped to the primary pointer button without changing game bindings.
+    for (const NativeEvent& event : m_pendingNativeEvents) {
+        switch (event.type) {
+        case NativeEvent::Type::Key:
+            if (!m_wantCaptureKeyboard) m_inputState.currentKeys[event.code] = event.pressed;
+            break;
+        case NativeEvent::Type::PointerButton:
+            if (!m_wantCaptureMouse) {
+                m_inputState.currentMouseButtons[event.code] = event.pressed;
+                auto& bindings = event.pressed ? m_mousePressBindings : m_mouseReleaseBindings;
+                auto it = bindings.find(event.code);
+                if (it != bindings.end() && it->second) it->second();
+            }
+            break;
+        case NativeEvent::Type::PointerMove:
+            if (!m_wantCaptureMouse) {
+                m_inputState.mouseDelta.x += event.x - m_inputState.mousePosition.x;
+                m_inputState.mouseDelta.y += event.y - m_inputState.mousePosition.y;
+                m_inputState.mousePosition = glm::vec2(event.x, event.y);
+            }
+            break;
+        case NativeEvent::Type::Scroll:
+            if (!m_wantCaptureMouse) {
+                m_inputState.scrollDelta += glm::vec2(event.x, event.y);
+            }
+            break;
+        }
+    }
+    m_pendingNativeEvents.clear();
+
     for (auto& [key, binding] : m_keyBindings) {
-        if (m_inputState.isKeyPressed(key) && binding.onPressed) {
-            binding.onPressed();
-        }
-        if (m_inputState.isKeyReleased(key) && binding.onReleased) {
-            binding.onReleased();
-        }
-        if (m_inputState.isKeyDown(key) && binding.onHeld) {
-            binding.onHeld(dt); // real per-frame delta time (was hardcoded 0.016f)
-        }
+        if (m_inputState.isKeyPressed(key) && binding.onPressed) binding.onPressed();
+        if (m_inputState.isKeyReleased(key) && binding.onReleased) binding.onReleased();
+        if (m_inputState.isKeyDown(key) && binding.onHeld) binding.onHeld(dt);
     }
 }
 
