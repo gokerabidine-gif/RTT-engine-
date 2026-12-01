@@ -1,5 +1,6 @@
 #include "AndroidNativeActivity.h"
 #include "AndroidInputAdapter.h"
+#include "input_manager.h"
 
 #include <android_native_app_glue.h>
 #include <android/native_window.h>
@@ -19,6 +20,7 @@ bool NativeActivityBridge::attach(android_app* app) {
     app->userData = this;
     app->onAppCmd = &NativeActivityBridge::onAppCommand;
     app->onInputEvent = &NativeActivityBridge::onInputEvent;
+    Input::InputManager::getInstance().initializePlatform();
     return true;
 }
 
