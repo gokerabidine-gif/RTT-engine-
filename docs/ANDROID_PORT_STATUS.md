@@ -66,3 +66,7 @@ This is only an input-core seam. There is not yet an Android AInputEvent/MotionE
 ## Immediate next implementation boundary
 
 Do not add a placeholder Android launcher that merely clears the screen. The first code change should be a separately testable Android Vulkan platform backend (surface lifecycle + swapchain + resize/pause/resume), with the desktop GLFW backend left untouched. It should be merged into the engine only after it builds against the NDK and passes a device-side surface/present test. Full scene rendering and touch-action mapping follow as separate stages.
+
+## Main-loop audit update
+
+A deeper read of `test.cpp` shows the Vulkan experiment is not yet a standalone Android path: the engine still creates a desktop GLFW/OpenGL context first, and the optional `RTT_RHI_SCENE` path creates a separate RHI window while rendering only a limited scene subset. It skips CSM/SSAO/SSR/skybox/bloom and terrain/play-character/HUD overlays in that mode. The Vulkan RHI does contain offscreen and swapchain scene-rendering APIs plus ImGui Vulkan support, but the full engine loop is not integrated through them. See `docs/ANDROID_PORT_BLOCKERS.md` for the verified breakdown.
