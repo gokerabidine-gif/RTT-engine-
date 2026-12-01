@@ -3,7 +3,11 @@
 #include <functional>
 #include <unordered_map>
 #include <vector>
-#include <GLFW/glfw3.h>
+
+// Keep the public input interface independent of GLFW headers. The desktop
+// adapter still uses GLFW in input_manager.cpp; native platforms provide the
+// same opaque window pointer only when the desktop overload is used.
+struct GLFWwindow;
 
 namespace Input {
     
@@ -15,12 +19,15 @@ namespace Input {
     };
     
     // Mouse buttons
+    // Stable input-layer button IDs. These intentionally match GLFW's
+    // standard mouse button numbering so the existing desktop adapter and
+    // native event injection share the same bindings without including GLFW.
     enum class MouseButton {
-        LEFT = GLFW_MOUSE_BUTTON_LEFT,
-        RIGHT = GLFW_MOUSE_BUTTON_RIGHT,
-        MIDDLE = GLFW_MOUSE_BUTTON_MIDDLE,
-        BUTTON_4 = GLFW_MOUSE_BUTTON_4,
-        BUTTON_5 = GLFW_MOUSE_BUTTON_5
+        LEFT = 0,
+        RIGHT = 1,
+        MIDDLE = 2,
+        BUTTON_4 = 3,
+        BUTTON_5 = 4
     };
     
     // Keyboard keys (using GLFW key codes)
