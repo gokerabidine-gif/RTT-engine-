@@ -1,0 +1,77 @@
+#include "AndroidNativeActivity.h"
+#include "AndroidInputAdapter.h"
+
+#include <android_native_app_glue.h>
+#include <android/native_window.h>
+#include <android/input.h>
+
+namespace RHI::Android {
+
+NativeActivityBridge::~NativeActivityBridge() {
+    detach();
+}
+
+bool NativeActivityBridge::attach(android_app* app) {
+    if (app == nullptr || (m_app != nullptr && m_app != app)) return false;
+    if (m_app == app) return true;
+
+    m_app = app;
+    app->userData = this;
+    app->onAppCmd = &NativeActivityBridge::onAppCommand;
+    app->onInputEvent = &NativeActivityBridge::onInputEvent;
+    return true;
+}
+
+void NativeActivityBridge::detach() {
+    if (m_app && m_app->userData == this) {
+        m_app->userData = nullptr;
+        m_app->onAppCmd = nullptr;
+        m_app->onInputEvent = nullptr;
+    }
+    if (m_window) {
+        ANativeWindow_release(m_window);
+        m_window = nullptr;
+    }
+    m_resumed = false;
+    m_app = nullptr;
+}
+
+int NativeActivityBridge::width() const {
+    return m_window ? ANativeWindow_getWidth(m_window) : 0;
+}
+
+int NativeActivityBridge::height() const {
+    return m_window ? ANativeWindow_getHeight(m_window) : 0;
+}
+
+void NativeActivityBridge::onAppCommand(android_app* app, int32_t command) {
+    if (!app || !app->userData) return;
+    auto* self = static_cast<NativeActivityBridge*>(app->userData);
+
+    switch (command) {
+    case APP_CMD_INIT_WINDOW:
+        if (self->m_window) ANativeWindow_release(self->m_window);
+        self->m_window = app->window;
+        if (self->m_window) ANativeWindow_acquire(self->m_window);
+        break;
+    case APP_CMD_TERM_WINDOW:
+        if (self->m_window) ANativeWindow_release(self->m_window);
+        self->m_window = nullptr;
+        break;
+    case APP_CMD_RESUME:
+        self->m_resumed = true;
+        break;
+    case APP_CMD_PAUSE:
+        self->m_resumed = false;
+        break;
+    default:
+        break;
+    }
+}
+
+int32_t NativeActivityBridge::onInputEvent(android_app* app, AInputEvent* event) {
+    if (!app || !app->userData) return 0;
+    return Input::handleAndroidInputEvent(event);
+}
+
+} // namespace RHI::Android
