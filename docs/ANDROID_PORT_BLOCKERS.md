@@ -122,3 +122,10 @@ The Android WSI integration must replace the GLFW-specific bootstrap and proc-ad
 
 
 - Extended `NativeActivityBridge` with `pollEvents(timeoutMillis)`, which pumps one `android_native_app_glue` source through `ALooper_pollOnce`. The bridge now also shuts down its native InputManager state on detach. This supplies an event-pump primitive for a future Android main loop; it deliberately does not invent a frame loop or render when the activity is paused/windowless.
+
+
+## RHI interface boundary
+
+The public `IRHI` initialization contract still accepts a desktop title and exposes `GLFWwindow*`; the current Vulkan implementation also obtains both instance- and device-level Vulkan entry points through GLFW. Therefore an Android port cannot be completed safely by calling the standalone surface helper from an Android activity. The next code phase needs an explicit platform initialization descriptor (desktop GLFW window versus Android `ANativeWindow*`), a platform-neutral window accessor or a separate Android RHI entry, and a Vulkan proc-address loader that uses the Android Vulkan loader on Android while retaining GLFW on desktop.
+
+The existing `IRHI::renderFrameScene` and `renderFrameImGui` APIs should be retained for the Android path where possible: they already represent actual scene and overlay rendering. The missing work is to make their swapchain/window bootstrap platform-independent and drive them from a lifecycle-aware Android frame loop. No rendering quality, physics, or gameplay settings should be reduced as a compatibility shortcut.
