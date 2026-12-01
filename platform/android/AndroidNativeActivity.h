@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 struct AInputEvent;
 
@@ -25,6 +26,15 @@ public:
     bool attach(android_app* app);
     void detach();
 
+    // Called on the NativeActivity event thread. onDestroyed runs BEFORE the
+    // bridge releases its ANativeWindow, so the renderer can destroy its
+    // VkSurfaceKHR/swapchain while the native window is still valid.
+    // onCreated runs after the bridge has acquired the new window.
+    using WindowCreatedCallback = std::function<void(ANativeWindow*)>;
+    using WindowDestroyedCallback = std::function<void()>;
+    void setWindowCallbacks(WindowCreatedCallback onCreated,
+                            WindowDestroyedCallback onDestroyed);
+
     // Pump one android_native_app_glue event. The caller owns frame pacing and
     // must render only while resumed() and window() are both valid.
     int pollEvents(int timeoutMillis);
@@ -41,6 +51,8 @@ private:
     android_app* m_app = nullptr;
     ANativeWindow* m_window = nullptr;
     bool m_resumed = false;
+    WindowCreatedCallback m_onWindowCreated;
+    WindowDestroyedCallback m_onWindowDestroyed;
 
     // NativeActivity glue callback slots are temporarily owned by this bridge.
     // Preserve and restore the prior values when detaching.
