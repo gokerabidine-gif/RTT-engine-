@@ -495,12 +495,12 @@ public:
         // Physical device
         uint32_t devCount = 0;
         if (vkEnumeratePhysicalDevices(m_instance, &devCount, nullptr) != VK_SUCCESS || devCount == 0) {
-            std::cerr << "[RHI-Vk] No Vulkan physical devices found\\n";
+            std::cerr << "[RHI-Vk] No Vulkan physical devices found\n";
             return false;
         }
         std::vector<VkPhysicalDevice> physDevs(devCount);
         if (vkEnumeratePhysicalDevices(m_instance, &devCount, physDevs.data()) != VK_SUCCESS || devCount == 0) {
-            std::cerr << "[RHI-Vk] Failed to enumerate Vulkan physical devices\\n";
+            std::cerr << "[RHI-Vk] Failed to enumerate Vulkan physical devices\n";
             return false;
         }
         m_physical = physDevs[0];
@@ -510,7 +510,7 @@ public:
         if (VK_API_VERSION_MAJOR(physProps.apiVersion) < 1 ||
             (VK_API_VERSION_MAJOR(physProps.apiVersion) == 1 && VK_API_VERSION_MINOR(physProps.apiVersion) < 3)) {
             std::cerr << "[RHI-Vk] Vulkan 1.3 is required by this backend; device reports "
-                      << VK_VERSION_MAJOR(physProps.apiVersion) << "." << VK_VERSION_MINOR(physProps.apiVersion) << "\\n";
+                      << VK_VERSION_MAJOR(physProps.apiVersion) << "." << VK_VERSION_MINOR(physProps.apiVersion) << "\n";
             return false;
         }
         std::cout << "[RHI-Vk] GPU: " << physProps.deviceName << std::endl;
@@ -539,7 +539,7 @@ public:
             }
         }
         if (m_queueFamily == UINT32_MAX) {
-            std::cerr << "[RHI-Vk] No graphics queue with surface presentation support\\n";
+            std::cerr << "[RHI-Vk] No graphics queue with surface presentation support\n";
             return false;
         }
         // Fallback: if no dedicated compute-only family exists, reuse the
@@ -570,7 +570,7 @@ public:
             !supported12.descriptorBindingStorageBufferUpdateAfterBind ||
             !supported12.descriptorBindingUniformBufferUpdateAfterBind ||
             !supported12.timelineSemaphore) {
-            std::cerr << "[RHI-Vk] GPU is missing one or more required Vulkan 1.2/1.3 features\\n";
+            std::cerr << "[RHI-Vk] GPU is missing one or more required Vulkan 1.2/1.3 features\n";
             return false;
         }
 
