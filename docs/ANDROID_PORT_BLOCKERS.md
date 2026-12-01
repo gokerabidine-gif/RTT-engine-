@@ -129,3 +129,10 @@ The Android WSI integration must replace the GLFW-specific bootstrap and proc-ad
 The public `IRHI` initialization contract still accepts a desktop title and exposes `GLFWwindow*`; the current Vulkan implementation also obtains both instance- and device-level Vulkan entry points through GLFW. Therefore an Android port cannot be completed safely by calling the standalone surface helper from an Android activity. The next code phase needs an explicit platform initialization descriptor (desktop GLFW window versus Android `ANativeWindow*`), a platform-neutral window accessor or a separate Android RHI entry, and a Vulkan proc-address loader that uses the Android Vulkan loader on Android while retaining GLFW on desktop.
 
 The existing `IRHI::renderFrameScene` and `renderFrameImGui` APIs should be retained for the Android path where possible: they already represent actual scene and overlay rendering. The missing work is to make their swapchain/window bootstrap platform-independent and drive them from a lifecycle-aware Android frame loop. No rendering quality, physics, or gameplay settings should be reduced as a compatibility shortcut.
+
+
+## Android Vulkan loader groundwork
+
+Added `platform/android/AndroidVulkanLoader.h/.cpp`. The Android-only helper loads `libvulkan.so` with `dlopen`, resolves the exported `vkGetInstanceProcAddr` with `dlsym`, and intentionally keeps the library loaded for the process lifetime so returned Vulkan function pointers remain valid. The Android surface helper now also accepts an explicit `PFN_vkGetInstanceProcAddr`, allowing a future Android RHI bootstrap to use this loader without relying on global Vulkan prototypes.
+
+These helpers are not yet called by `RHIVulkan.cpp`; that file still uses GLFW for availability probing, function loading, required instance extensions, and surface creation. The Android NDK target must compile the new loader and surface sources and link the platform dynamic-loader library (`dl`). This is loader/surface groundwork only, not a working Android Vulkan backend or APK.
