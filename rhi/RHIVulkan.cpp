@@ -252,10 +252,9 @@ constexpr const char* kApiConfigFile = "graphics_api.cfg";
 VK_FUNC_LIST
 #undef X
 
-void loadVulkanFunctions(VkInstance inst, VkDevice dev) {
-    PFN_vkGetInstanceProcAddr gpa =
-        (PFN_vkGetInstanceProcAddr)glfwGetInstanceProcAddress(inst, "vkGetInstanceProcAddr");
-    if (!gpa) { std::cerr << "[RHI-Vk] Failed to load vkGetInstanceProcAddr\n"; return; }
+void loadVulkanFunctions(VkInstance inst, VkDevice dev,
+                          PFN_vkGetInstanceProcAddr gpa) {
+    if (!gpa) { std::cerr << "[RHI-Vk] Failed to load vkGetInstanceProcAddr\\n"; return; }
     #define X(name) name = (PFN_##name)gpa(inst, #name);
     VK_FUNC_LIST
     #undef X
@@ -661,7 +660,7 @@ public:
             std::cerr << "[RHI-Vk] Failed to create device\n"; return false;
         }
 
-        loadVulkanFunctions(m_instance, m_device);
+        loadVulkanFunctions(m_instance, m_device, gpaInit);
         if (!vkGetDeviceQueue || !vkCreateSwapchainKHR || !vkDestroySwapchainKHR ||
             !vkGetSwapchainImagesKHR || !vkAcquireNextImageKHR || !vkQueuePresentKHR ||
             !vkQueueSubmit || !vkQueueWaitIdle || !vkDeviceWaitIdle) {
@@ -673,11 +672,11 @@ public:
         // dedicated family — the submit path is identical either way).
         vkGetDeviceQueue(m_device, m_computeQueueFamily, 0, &m_computeQueue);
 
-        PFN_vkGetDeviceProcAddr dpa = (PFN_vkGetDeviceProcAddr)glfwGetInstanceProcAddress(m_instance, "vkGetDeviceProcAddr");
+        PFN_vkGetDeviceProcAddr dpa = (PFN_vkGetDeviceProcAddr)gpaInit(m_instance, "vkGetDeviceProcAddr");
 
         // --- VMA allocator (Step 5: Advanced Memory Management) ---
         VmaVulkanFunctions vfuncs{};
-        vfuncs.vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)glfwGetInstanceProcAddress(m_instance, "vkGetInstanceProcAddr");
+        vfuncs.vkGetInstanceProcAddr = gpaInit;
         vfuncs.vkGetDeviceProcAddr = dpa;
         // Populate VMA's internal function pointers from our loaded proc-addresses.
         // Note: On some drivers (RADV), vkGetDeviceProcAddr won't find the KHR-suffixed
