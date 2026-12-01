@@ -8,28 +8,37 @@ This file records the remaining work based on the checked-in source. It is inten
 
 ### 1. The active engine renderer is desktop OpenGL
 
+- `test.cpp` requests desktop OpenGL 4.6, then 4.5, and initializes GLAD before the engine main loop.
 - `renderer/Renderer.h` includes GLAD OpenGL headers and GLFW.
 - `renderer/Renderer.cpp` uses OpenGL 4.3 multi-draw-indirect and OpenGL 4.4 persistent mapped buffer functionality.
 - The OpenGL RHI requests a desktop OpenGL 4.5 core context.
 - Android exposes OpenGL ES, not desktop OpenGL 4.5. A GLES port would require a renderer capability and shader/resource port; silently lowering features or quality is not acceptable.
 
-### 2. The Vulkan backend is not yet the full engine renderer
+### 2. Vulkan scene rendering exists, but the complete engine/editor path is not ported
 
-- The engine RHI comments identify OpenGL as the current full-renderer path and Vulkan as a device/swapchain/clear-frame path.
-- `src/editor_main.cpp` explicitly falls back to OpenGL when Vulkan is selected because the complete Vulkan editor scene path is not integrated in that entry point.
-- Therefore an Android Vulkan surface alone would not display the existing complete engine world/editor renderer. The Vulkan scene, materials, shaders, resource uploads, and UI need end-to-end integration and parity tests.
+- `rhi/RHI.h` and `rhi/RHIVulkan.cpp` contain offscreen scene rendering, swapchain scene rendering, and a Vulkan ImGui overlay path. This is more than a clear-frame-only backend.
+- However, `test.cpp` still creates a GLFW desktop OpenGL window and GLAD context before entering the engine loop. Its optional `RTT_RHI_SCENE` bridge creates a separate RHI window and only sends a limited `OffscreenScene` subset through it.
+- The same bridge explicitly skips still-unported passes (CSM, SSAO, SSR, skybox, bloom) and skips terrain/play-character/HUD overlays under that mode. With `RTT_RHI_SCENE` unset, the existing GL `RenderPipeline` remains active.
+- `src/editor_main.cpp` separately falls back to OpenGL when Vulkan is selected because that editor entry point does not integrate the Vulkan scene loop.
+- Therefore adding an Android Vulkan surface alone would not launch the complete existing engine/editor experience. The main loop, scene bridge, missing rendering passes, assets/resources, and UI must be integrated and parity-tested before calling this a complete Android port.
 
 ### 3. Editor and UI are tied to GLFW + desktop OpenGL
 
 - `editor/imgui_context.cpp` initializes `imgui_impl_glfw` and `imgui_impl_opengl3`.
+- `test.cpp` initializes the same desktop ImGui backends and polls/swaps the GLFW window in its main loop.
 - `src/editor_main.cpp` obtains a `GLFWwindow*`, queries it with GLFW, and swaps buffers with GLFW.
-- The current editor path cannot be launched by Android NativeActivity without a platform-specific window, input, frame, and ImGui backend.
+- The current engine/editor entry points cannot be launched by Android NativeActivity without a platform-specific window, input, frame, and ImGui backend.
 
 ### 4. The existing build is Linux desktop-only
 
 - The Makefile links Linux desktop libraries including GLFW, GL, X11, GLEW, OpenAL, Assimp, JsonCpp, curl, and Vulkan.
 - There is no checked-in Android Gradle project, Android manifest, NDK CMake build, or Android native Activity entry point.
 - Android dependency builds and asset/shader packaging have not been established.
+
+
+## Main-loop integration detail
+
+The `RTT_RHI_SCENE` experiment in `test.cpp` is not a complete Android route: the process still creates and owns a desktop GLFW/OpenGL context, and the RHI bridge creates another RHI window. The bridge intentionally omits several post-processing passes and terrain/character/HUD overlays. It is a parity/testing seam, not a ready-to-ship Android rendering loop.
 
 ## Completed groundwork on this branch
 
