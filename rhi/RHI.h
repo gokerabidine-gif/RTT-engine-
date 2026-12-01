@@ -23,6 +23,9 @@
 
 struct GLFWwindow;
 struct ImDrawData;
+#if defined(__ANDROID__)
+struct ANativeWindow;
+#endif
 
 namespace RHI {
 
@@ -274,6 +277,13 @@ public:
     // device. Android must not call this overload; its NativeActivity entry
     // point and ANativeWindow WSI integration are not yet connected here.
     virtual bool initialize(int width, int height, const char* title) = 0;
+#if defined(__ANDROID__)
+    // Android entry point; the NativeActivity bridge owns the borrowed window.
+    virtual bool initializeAndroid(int width, int height, ANativeWindow* window) {
+        (void)width; (void)height; (void)window;
+        return false;
+    }
+#endif
     virtual void shutdown() = 0;
 
     // Desktop GLFW window (valid after desktop initialize()). Returns null
