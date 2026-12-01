@@ -108,3 +108,12 @@ This is source inspection only; no Android compilation or device test has been p
 - Attaching initializes the platform-neutral InputManager event path.
 - This bridge owns `android_app::userData`, `onAppCmd`, and `onInputEvent` while attached; it must be integrated by the eventual Android entry point and compiled with the NDK `android_native_app_glue` support source/include path.
 - It is lifecycle/input groundwork only. It does not create a Vulkan instance/device/swapchain, run the engine frame loop, connect `RHIVulkan`, or implement touch HUD controls/ImGui Android rendering. It has not been NDK-compiled or device-tested.
+
+
+## Vulkan backend capability clarification (2026-12-01)
+
+The current source has a Vulkan swapchain scene path (`IRHI::renderFrameScene`) and a Vulkan ImGui overlay path; it is not accurate to describe the entire backend as only a clear-frame presenter. The actual Android blocker is integration: `RHIVulkan.cpp` still includes GLFW, loads Vulkan entry points through `glfwGetInstanceProcAddress`, checks availability through GLFW, creates a GLFW window, obtains GLFW-required instance extensions, and creates its surface with `glfwCreateWindowSurface`. The separate Android surface helper is not called by this backend.
+
+The current editor/test application loop also does not route the complete engine renderer through the Android Vulkan swapchain. The experimental RHI bridge in `test.cpp` is a limited subset and explicitly omits several rendering passes and editor/character/terrain/HUD features. Thus the existing Vulkan scene API is useful groundwork, but it does not establish a complete Android game/editor port or visual parity.
+
+The Android WSI integration must replace the GLFW-specific bootstrap and proc-address source under an Android-only compile path, enable `VK_KHR_android_surface`, create the surface from the acquired `ANativeWindow`, then preserve the existing device/feature/resource/rendering path where the Android GPU supports its required features. The desktop GLFW path must remain intact. This refactor is not yet implemented or compile-verified.
