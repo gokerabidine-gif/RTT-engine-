@@ -136,3 +136,8 @@ The existing `IRHI::renderFrameScene` and `renderFrameImGui` APIs should be reta
 Added `platform/android/AndroidVulkanLoader.h/.cpp`. The Android-only helper loads `libvulkan.so` with `dlopen`, resolves the exported `vkGetInstanceProcAddr` with `dlsym`, and intentionally keeps the library loaded for the process lifetime so returned Vulkan function pointers remain valid. The Android surface helper now also accepts an explicit `PFN_vkGetInstanceProcAddr`, allowing a future Android RHI bootstrap to use this loader without relying on global Vulkan prototypes.
 
 These helpers are not yet called by `RHIVulkan.cpp`; that file still uses GLFW for availability probing, function loading, required instance extensions, and surface creation. The Android NDK target must compile the new loader and surface sources and link the platform dynamic-loader library (`dl`). This is loader/surface groundwork only, not a working Android Vulkan backend or APK.
+
+
+## NativeActivity callback ownership safety
+
+The lifecycle bridge now saves the pre-existing `android_app::userData`, `onAppCmd`, and `onInputEvent` values when attaching, then restores them on detach if the bridge still owns the callback slots. This prevents leaving the glue object with null callbacks or stale bridge userdata after teardown. While attached, the bridge still temporarily owns those slots; it does not chain the previous callbacks. A dedicated Android entry point should therefore attach it before registering any other callbacks that need to run concurrently.
