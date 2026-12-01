@@ -29,7 +29,7 @@ namespace RHI {
 // Which graphics API the engine should run on.
 enum class GraphicsAPI {
     OpenGL,   // low/optimized mode - full engine support (default)
-    Vulkan,   // high-quality mode - device/swapchain/clear-frame today
+    Vulkan,   // Vulkan scene/swapchain renderer (desktop GLFW WSI currently)
 };
 
 // Human-readable API name (for logs / UI).
@@ -265,10 +265,9 @@ public:
     // API this backend implements.
     virtual GraphicsAPI api() const = 0;
 
-    // True when the backend can create a window + render on THIS machine.
-    // Pure capability probe - no resources are created. Lets callers pick a
-    // backend at startup and tests skip cleanly when the API is unavailable
-    // (e.g. no Vulkan driver, or headless without a display for WSI).
+    // True when the backend's currently compiled window-system integration
+    // can create a presentation surface + render on THIS machine. This is a
+    // desktop GLFW probe today; it does not probe Android NativeActivity.
     virtual bool available() const = 0;
 
     // Desktop initialization: creates the GLFW window and graphics context /
