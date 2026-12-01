@@ -80,3 +80,7 @@ No claim of a working Android port or APK is made by this document.
 
 Do not add an Android Gradle target that merely packages a placeholder. First introduce a platform-neutral RHI surface/window contract while preserving the existing GLFW desktop implementation, then implement and compile-test the Android Vulkan WSI implementation. Only after the complete scene loop and Android UI backend are connected should the Gradle/NDK application target be added.
 
+## Android Vulkan WSI groundwork
+
+
+- Added `platform/android/AndroidVulkanSurface.h/.cpp`: an Android-only helper that resolves `vkCreateAndroidSurfaceKHR` from the instance and creates a Vulkan surface from an `ANativeWindow`. It validates null inputs and a missing function pointer. The caller still must enable `VK_KHR_android_surface`, own the Android window lifecycle, and destroy the surface correctly. This helper is not yet wired into `RHIVulkan` or the application loop, and has not been NDK-compiled.
