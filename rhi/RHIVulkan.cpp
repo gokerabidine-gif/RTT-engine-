@@ -8,11 +8,21 @@
  */
 #include "RHI.h"
 #include "RHIMath.h"
+#if defined(__ANDROID__)
+#ifndef VK_USE_PLATFORM_ANDROID_KHR
+#define VK_USE_PLATFORM_ANDROID_KHR
+#endif
+#include "../platform/android/AndroidVulkanLoader.h"
+#include "../platform/android/AndroidVulkanSurface.h"
+#include <android/native_window.h>
+#endif
 #include "lighting/LightData.h"   // shared std430 GPULightData / LightUBO (suggestions.txt #1)
 
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
+#if !defined(__ANDROID__)
 #include <GLFW/glfw3.h>
+#endif
 #include <imgui.h>
 #include "imgui_impl_vulkan.h"
 
@@ -396,6 +406,17 @@ public:
     GraphicsAPI api() const override { return GraphicsAPI::Vulkan; }
 
     bool available() const override {
+#if defined(__ANDROID__)
+        PFN_vkGetInstanceProcAddr gpa = RHI::Android::loadVulkanGetInstanceProcAddr();
+        if (!gpa || !RHI::Android::hasVulkanInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) ||
+            !RHI::Android::hasVulkanInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME))
+            return false;
+        auto enumerateFn = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
+            gpa(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties"));
+        if (!enumerateFn) return false;
+        uint32_t count = 0;
+        return enumerateFn(nullptr, &count, nullptr) == VK_SUCCESS && count > 0;
+#else
         // glfwVulkanSupported() requires GLFW to have been initialized first
         // (it checks an internal _glfw.initialized flag). Initialize GLFW as a
         // clean probe, then tear it down so the caller's own glfwInit() in
@@ -418,7 +439,16 @@ public:
         enumerateFn(nullptr, &count, nullptr);
         glfwTerminate();
         return count > 0;
+#endif
     }
+
+#if defined(__ANDROID__)
+    bool initializeAndroid(int w, int h, ANativeWindow* nativeWindow) override {
+        if (!nativeWindow || m_instance || m_device) return false;
+        m_androidWindow = nativeWindow;
+        return initialize(w, h, "RTT Engine");
+    }
+#endif
 
     GLFWwindow* window() const override { return m_window; }
     int width() const override { return m_width; }
@@ -428,34 +458,35 @@ public:
     // INITIALIZATION
     // =====================================================================
     bool initialize(int w, int h, const char* title) override {
+#if defined(__ANDROID__)
+        if (!m_androidWindow) {
+            std::cerr << "[RHI-Vk] Android initialization requires an ANativeWindow\n";
+            return false;
+        }
+#else
         if (m_window) return true;
-
-        // glfwInit() must be called BEFORE glfwVulkanSupported() — the latter
-        // checks an internal initialized flag and returns false otherwise.
         if (!glfwInit()) {
             std::cerr << "[RHI-Vk] Failed to initialize GLFW\n";
             return false;
         }
-
         if (!glfwVulkanSupported()) {
             std::cerr << "[RHI-Vk] glfwVulkanSupported() returned false\n";
             return false;
         }
-
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_VISIBLE, GLFW_TRUE);
         m_window = glfwCreateWindow(w, h, title, nullptr, nullptr);
         if (!m_window) { std::cerr << "[RHI-Vk] Failed to create window\n"; return false; }
-
+#endif
         m_width = w;
         m_height = h;
-
-        // Pre-load Vulkan functions via GLFW (before any Vulkan calls).
-        // glfwGetInstanceProcAddress(NULL, ...) resolves vkGetInstanceProcAddr
-        // and instance-level functions without needing a VkInstance.
+#if defined(__ANDROID__)
+        PFN_vkGetInstanceProcAddr gpaInit = RHI::Android::loadVulkanGetInstanceProcAddr();
+#else
         PFN_vkGetInstanceProcAddr gpaInit =
             (PFN_vkGetInstanceProcAddr)glfwGetInstanceProcAddress(nullptr, "vkGetInstanceProcAddr");
-        if (!gpaInit) { std::cerr << "[RHI-Vk] Failed to load vkGetInstanceProcAddr via GLFW\n"; return false; }
+#endif
+        if (!gpaInit) { std::cerr << "[RHI-Vk] Failed to load vkGetInstanceProcAddr\n"; return false; }
 
         // vkGetInstanceProcAddr(VK_NULL_HANDLE, ...) only guarantees valid
         // pointers for a few core functions (vkCreateInstance, etc.).
@@ -467,10 +498,24 @@ public:
 
         // Instance — target Vulkan 1.3 baseline for dynamic rendering + sync2
         uint32_t extCount = 0;
+#if defined(__ANDROID__)
+        const char* androidExts[] = {
+            VK_KHR_SURFACE_EXTENSION_NAME,
+            VK_KHR_ANDROID_SURFACE_EXTENSION_NAME
+        };
+        if (!RHI::Android::hasVulkanInstanceExtension(androidExts[0]) ||
+            !RHI::Android::hasVulkanInstanceExtension(androidExts[1])) {
+            std::cerr << "[RHI-Vk] Android Vulkan WSI extensions are unavailable\n";
+            return false;
+        }
+        const char** exts = androidExts;
+        extCount = 2;
+#else
         const char** exts = glfwGetRequiredInstanceExtensions(&extCount);
         if (!exts || extCount == 0) {
             std::cerr << "[RHI-Vk] No required instance extensions available\n"; return false;
         }
+#endif
         VkApplicationInfo appInfo{};
         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         appInfo.pEngineName = "3D Game Engine";
@@ -506,9 +551,17 @@ public:
         }
 
         // Surface
-        if (glfwCreateWindowSurface(m_instance, m_window, nullptr, &m_surface) != VK_SUCCESS) {
-            std::cerr << "[RHI-Vk] Failed to create surface\n"; return false;
+#if defined(__ANDROID__)
+        if (RHI::Android::createAndroidSurface(gpaInit, m_instance, m_androidWindow,
+                                                nullptr, &m_surface) != VK_SUCCESS) {
+            std::cerr << "[RHI-Vk] Failed to create Android Vulkan surface\n";
+            return false;
         }
+#else
+        if (glfwCreateWindowSurface(m_instance, m_window, nullptr, &m_surface) != VK_SUCCESS) {
+            std::cerr << "[RHI-Vk] Failed to create GLFW Vulkan surface\n"; return false;
+        }
+#endif
 
         // Physical device
         uint32_t devCount = 0;
@@ -807,9 +860,12 @@ public:
         if (m_device) { vkDestroyDevice(m_device, nullptr); m_device = VK_NULL_HANDLE; }
         if (m_surface) { vkDestroySurfaceKHR(m_instance, m_surface, nullptr); m_surface = VK_NULL_HANDLE; }
         if (m_instance) { vkDestroyInstance(m_instance, nullptr); m_instance = VK_NULL_HANDLE; }
+#if !defined(__ANDROID__)
         if (m_window) { glfwDestroyWindow(m_window); m_window = nullptr; }
-        glfwTerminate();  // reset GLFW global hints (e.g. GLFW_CLIENT_API=GLFW_NO_API)
-                          // so a subsequent GL backend's glfwCreateWindow gets an OpenGL context
+        glfwTerminate();
+#else
+        m_androidWindow = nullptr; // NativeActivityBridge owns the ANativeWindow
+#endif
     }
 
     // =====================================================================
@@ -936,7 +992,14 @@ public:
     // VK_ERROR_OUT_OF_DATE_KHR (surface no longer matches the swapchain).
     void handleWindowResize() {
         int fbW = m_width, fbH = m_height;
+#if defined(__ANDROID__)
+        if (m_androidWindow) {
+            fbW = ANativeWindow_getWidth(m_androidWindow);
+            fbH = ANativeWindow_getHeight(m_androidWindow);
+        }
+#else
         if (m_window) glfwGetFramebufferSize(m_window, &fbW, &fbH);
+#endif
         if (fbW == 0 || fbH == 0) return;  // window minimized — skip
 
         vkDeviceWaitIdle(m_device);
@@ -7004,6 +7067,9 @@ private:
     // MEMBER VARIABLES
     // =====================================================================
     GLFWwindow* m_window = nullptr;
+#if defined(__ANDROID__)
+    ANativeWindow* m_androidWindow = nullptr; // borrowed from NativeActivityBridge
+#endif
     int m_width = 0, m_height = 0;
     int m_swapWidth = 0, m_swapHeight = 0;
     int m_sceneW = 0, m_sceneH = 0;
