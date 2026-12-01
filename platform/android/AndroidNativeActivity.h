@@ -41,6 +41,12 @@ private:
     android_app* m_app = nullptr;
     ANativeWindow* m_window = nullptr;
     bool m_resumed = false;
+
+    // NativeActivity glue callback slots are temporarily owned by this bridge.
+    // Preserve and restore the prior values when detaching.
+    void* m_previousUserData = nullptr;
+    void (*m_previousAppCommand)(android_app*, int32_t) = nullptr;
+    int32_t (*m_previousInputEvent)(android_app*, AInputEvent*) = nullptr;
 };
 
 } // namespace RHI::Android
