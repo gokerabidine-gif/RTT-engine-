@@ -664,7 +664,7 @@ public:
         loadVulkanFunctions(m_instance, m_device);
         if (!vkGetDeviceQueue || !vkCreateSwapchainKHR || !vkDestroySwapchainKHR ||
             !vkGetSwapchainImagesKHR || !vkAcquireNextImageKHR || !vkQueuePresentKHR ||
-            !vkQueueSubmit2 || !vkDeviceWaitIdle) {
+            !vkQueueSubmit || !vkQueueWaitIdle || !vkDeviceWaitIdle) {
             std::cerr << "[RHI-Vk] Required Vulkan device/presentation functions are unavailable\n";
             return false;
         }
