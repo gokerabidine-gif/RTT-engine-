@@ -15,6 +15,14 @@ namespace RHI::Android {
 // The caller must have enabled VK_KHR_android_surface when creating instance
 // and remains responsible for destroying the returned surface before the
 // VkInstance is destroyed.
+VkResult createAndroidSurface(PFN_vkGetInstanceProcAddr getInstanceProcAddr,
+                              VkInstance instance,
+                              ANativeWindow* window,
+                              const VkAllocationCallbacks* allocator,
+                              VkSurfaceKHR* outSurface);
+
+// Convenience overload for Android translation units that use Vulkan's
+// linked global loader entry point.
 VkResult createAndroidSurface(VkInstance instance,
                               ANativeWindow* window,
                               const VkAllocationCallbacks* allocator,
