@@ -68,3 +68,15 @@ The `RTT_RHI_SCENE` experiment in `test.cpp` is not a complete Android route: th
 - Physical-device validation: not run.
 
 No claim of a working Android port or APK is made by this document.
+
+## Android adapter and RHI contract audit (2026-12-01)
+
+- Added `platform/android/AndroidInputAdapter.h/.cpp` as a first NDK event adapter. It maps a limited set of hardware keys and the primary touch pointer into the platform-neutral InputManager queue. This adapter is not yet connected to an Android NativeActivity or app event loop, and its single-pointer mapping is not a complete game touch-control layout.
+- The `IRHI` contract still requires `GLFWwindow*` from `window()`; both `RHIGL` and `RHIVulkan` implement this desktop contract.
+- The Vulkan backend obtains Vulkan entry points through `glfwGetInstanceProcAddr`, creates its surface with `glfwCreateWindowSurface`, and creates its window with `glfwCreateWindow`. Android requires a distinct `ANativeWindow`/ `vkCreateAndroidSurfaceKHR` path and Android Vulkan loader integration.
+- `src/editor_main.cpp` still obtains `GLFWwindow*` and uses the desktop editor loop. `editor/imgui_context.cpp` still initializes the GLFW + OpenGL3 ImGui backends. These are not replaced by the new NDK input adapter.
+
+### Safe next engineering boundary
+
+Do not add an Android Gradle target that merely packages a placeholder. First introduce a platform-neutral RHI surface/window contract while preserving the existing GLFW desktop implementation, then implement and compile-test the Android Vulkan WSI implementation. Only after the complete scene loop and Android UI backend are connected should the Gradle/NDK application target be added.
+
