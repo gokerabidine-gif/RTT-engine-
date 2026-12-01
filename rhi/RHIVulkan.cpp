@@ -497,9 +497,12 @@ public:
         if (!vkDestroyInstance || !vkEnumeratePhysicalDevices ||
             !vkEnumerateDeviceExtensionProperties || !vkGetPhysicalDeviceProperties ||
             !vkGetPhysicalDeviceFeatures2 || !vkGetPhysicalDeviceQueueFamilyProperties ||
-            !vkGetPhysicalDeviceSurfaceSupportKHR || !vkCreateDevice ||
-            !vkDestroySurfaceKHR) {
-            std::cerr << "[RHI-Vk] Required Vulkan instance functions are unavailable\n";
+            !vkGetPhysicalDeviceSurfaceSupportKHR ||
+            !vkGetPhysicalDeviceSurfaceCapabilitiesKHR ||
+            !vkGetPhysicalDeviceSurfaceFormatsKHR ||
+            !vkGetPhysicalDeviceSurfacePresentModesKHR ||
+            !vkCreateDevice || !vkDestroySurfaceKHR) {
+            std::cerr << "[RHI-Vk] Required Vulkan instance/WSI functions are unavailable\n";
             return false;
         }
 
@@ -659,6 +662,12 @@ public:
         }
 
         loadVulkanFunctions(m_instance, m_device);
+        if (!vkGetDeviceQueue || !vkCreateSwapchainKHR || !vkDestroySwapchainKHR ||
+            !vkGetSwapchainImagesKHR || !vkAcquireNextImageKHR || !vkQueuePresentKHR ||
+            !vkQueueSubmit2 || !vkDeviceWaitIdle) {
+            std::cerr << "[RHI-Vk] Required Vulkan device/presentation functions are unavailable\n";
+            return false;
+        }
         vkGetDeviceQueue(m_device, m_queueFamily, 0, &m_queue);
         // Grab the async compute queue handle (may alias m_queue if no
         // dedicated family — the submit path is identical either way).
