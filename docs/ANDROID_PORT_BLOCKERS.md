@@ -117,3 +117,8 @@ The current source has a Vulkan swapchain scene path (`IRHI::renderFrameScene`) 
 The current editor/test application loop also does not route the complete engine renderer through the Android Vulkan swapchain. The experimental RHI bridge in `test.cpp` is a limited subset and explicitly omits several rendering passes and editor/character/terrain/HUD features. Thus the existing Vulkan scene API is useful groundwork, but it does not establish a complete Android game/editor port or visual parity.
 
 The Android WSI integration must replace the GLFW-specific bootstrap and proc-address source under an Android-only compile path, enable `VK_KHR_android_surface`, create the surface from the acquired `ANativeWindow`, then preserve the existing device/feature/resource/rendering path where the Android GPU supports its required features. The desktop GLFW path must remain intact. This refactor is not yet implemented or compile-verified.
+
+## Android event-pump groundwork
+
+
+- Extended `NativeActivityBridge` with `pollEvents(timeoutMillis)`, which pumps one `android_native_app_glue` source through `ALooper_pollOnce`. The bridge now also shuts down its native InputManager state on detach. This supplies an event-pump primitive for a future Android main loop; it deliberately does not invent a frame loop or render when the activity is paused/windowless.
