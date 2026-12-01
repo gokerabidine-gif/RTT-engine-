@@ -99,3 +99,12 @@ A focused inspection of `src/editor_main.cpp` confirms that the desktop editor s
 Consequently, the Android app needs a separate native entry point and a platform-specific frame/UI path; trying to compile this editor entry point for Android by adding include guards would not preserve its behavior. The existing desktop editor entry point must remain unchanged during the Android work.
 
 This is source inspection only; no Android compilation or device test has been performed.
+
+
+## NativeActivity lifecycle groundwork (2026-12-01)
+
+- Added `platform/android/AndroidNativeActivity.h/.cpp` with a small bridge for Android NativeActivity command/input callbacks.
+- It acquires the current `ANativeWindow` on `APP_CMD_INIT_WINDOW`, releases it on `APP_CMD_TERM_WINDOW`, tracks pause/resume, exposes current surface dimensions, and forwards NDK input events to the existing Android input adapter.
+- Attaching initializes the platform-neutral InputManager event path.
+- This bridge owns `android_app::userData`, `onAppCmd`, and `onInputEvent` while attached; it must be integrated by the eventual Android entry point and compiled with the NDK `android_native_app_glue` support source/include path.
+- It is lifecycle/input groundwork only. It does not create a Vulkan instance/device/swapchain, run the engine frame loop, connect `RHIVulkan`, or implement touch HUD controls/ImGui Android rendering. It has not been NDK-compiled or device-tested.
