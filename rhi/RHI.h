@@ -1,16 +1,15 @@
 /**
  * RHI - Render Hardware Interface
  *
- * A thin graphics-API abstraction that lets the engine run on OpenGL (low /
- * budget machines - the default, and currently the full renderer) or Vulkan
- * (high graphics quality - backend initialized incrementally; today it
- * creates the device + swapchain and presents a clear frame, proving the
- * toggle is real).
+ * A graphics-API abstraction for the desktop OpenGL and Vulkan backends.
+ * The Vulkan implementation includes offscreen 3D scene rendering, swapchain
+ * scene rendering, and a Vulkan ImGui overlay. Its current window-system
+ * integration is GLFW-specific; Android NativeActivity/ANativeWindow support
+ * is being developed separately and is not yet wired into this interface.
  *
- * The OpenGL backend drives the existing GL renderer with zero changes to
- * draw code: it owns GLFW window + GL context creation and presentation. The
- * Vulkan backend initializes a Vulkan instance/device/swapchain and presents
- * a cleared frame; the scene renderers get ported to it progressively.
+ * The OpenGL backend retains the existing desktop GLFW context and renderer.
+ * Android support must use a dedicated platform entry point and Vulkan WSI
+ * path without changing the desktop initialization or rendering behavior.
  *
  * Selection: Config::getRenderConfig().graphicsApi, overridable on the
  * command line with --graphics opengl|vulkan.
@@ -272,13 +271,14 @@ public:
     // (e.g. no Vulkan driver, or headless without a display for WSI).
     virtual bool available() const = 0;
 
-    // Create the window + initialize the graphics context/device. Must be
-    // called once, before any frame work. The GLFW window handle is shared so
-    // ImGui / input keep working unchanged.
+    // Desktop initialization: creates the GLFW window and graphics context /
+    // device. Android must not call this overload; its NativeActivity entry
+    // point and ANativeWindow WSI integration are not yet connected here.
     virtual bool initialize(int width, int height, const char* title) = 0;
     virtual void shutdown() = 0;
 
-    // GLFW window (valid after initialize()).
+    // Desktop GLFW window (valid after desktop initialize()). Returns null
+    // for any future non-GLFW platform backend.
     virtual GLFWwindow* window() const = 0;
 
     // Per-frame lifecycle. beginFrame() acquires the swapchain image / clears
