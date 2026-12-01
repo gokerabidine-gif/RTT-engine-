@@ -5,6 +5,7 @@
 #include <android_native_app_glue.h>
 #include <android/native_window.h>
 #include <android/input.h>
+#include <android/looper.h>
 
 namespace RHI::Android {
 
@@ -24,6 +25,19 @@ bool NativeActivityBridge::attach(android_app* app) {
     return true;
 }
 
+int NativeActivityBridge::pollEvents(int timeoutMillis) {
+    if (!m_app) return ALOOPER_POLL_ERROR;
+
+    int events = 0;
+    android_poll_source* source = nullptr;
+    const int result = ALooper_pollOnce(timeoutMillis, nullptr, &events,
+                                        reinterpret_cast<void**>(&source));
+    if (result >= 0 && source) {
+        source->process(m_app, source);
+    }
+    return result;
+}
+
 void NativeActivityBridge::detach() {
     if (m_app && m_app->userData == this) {
         m_app->userData = nullptr;
@@ -35,6 +49,7 @@ void NativeActivityBridge::detach() {
         m_window = nullptr;
     }
     m_resumed = false;
+    if (m_app) Input::InputManager::getInstance().shutdown();
     m_app = nullptr;
 }
 
