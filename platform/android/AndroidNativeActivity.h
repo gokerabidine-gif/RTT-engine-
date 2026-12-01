@@ -1,0 +1,38 @@
+#pragma once
+
+// Android NativeActivity lifecycle bridge. Compile only in the Android NDK
+// target together with android_native_app_glue.c.
+struct android_app;
+struct ANativeWindow;
+
+namespace RHI::Android {
+
+// Installs the bridge callbacks on android_app. The bridge acquires/releases
+// the native window as Android creates/destroys it. It does not create a
+// Vulkan device or run the engine loop.
+class NativeActivityBridge {
+public:
+    NativeActivityBridge() = default;
+    ~NativeActivityBridge();
+
+    NativeActivityBridge(const NativeActivityBridge&) = delete;
+    NativeActivityBridge& operator=(const NativeActivityBridge&) = delete;
+
+    bool attach(android_app* app);
+    void detach();
+
+    ANativeWindow* window() const { return m_window; }
+    int width() const;
+    int height() const;
+    bool resumed() const { return m_resumed; }
+
+private:
+    static void onAppCommand(android_app* app, int32_t command);
+    static int32_t onInputEvent(android_app* app, AInputEvent* event);
+
+    android_app* m_app = nullptr;
+    ANativeWindow* m_window = nullptr;
+    bool m_resumed = false;
+};
+
+} // namespace RHI::Android
