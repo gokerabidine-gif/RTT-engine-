@@ -263,7 +263,7 @@ void loadVulkanFunctions(VkInstance inst, VkDevice dev) {
         PFN_vkGetDeviceProcAddr dpa =
             (PFN_vkGetDeviceProcAddr)gpa(inst, "vkGetDeviceProcAddr");
         if (!dpa) {
-            std::cerr << "[RHI-Vk] Failed to load vkGetDeviceProcAddr\\n";
+            std::cerr << "[RHI-Vk] Failed to load vkGetDeviceProcAddr\n";
             return;
         }
         #define X(name) if (!name) name = (PFN_##name)dpa(dev, #name);
@@ -499,7 +499,7 @@ public:
             !vkGetPhysicalDeviceFeatures2 || !vkGetPhysicalDeviceQueueFamilyProperties ||
             !vkGetPhysicalDeviceSurfaceSupportKHR || !vkCreateDevice ||
             !vkDestroySurfaceKHR) {
-            std::cerr << "[RHI-Vk] Required Vulkan instance functions are unavailable\\n";
+            std::cerr << "[RHI-Vk] Required Vulkan instance functions are unavailable\n";
             return false;
         }
 
@@ -598,7 +598,7 @@ public:
         supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         supported.pNext = &supported13;
         if (!vkGetPhysicalDeviceFeatures2) {
-            std::cerr << "[RHI-Vk] vkGetPhysicalDeviceFeatures2 is unavailable\\n";
+            std::cerr << "[RHI-Vk] vkGetPhysicalDeviceFeatures2 is unavailable\n";
             return false;
         }
         vkGetPhysicalDeviceFeatures2(m_physical, &supported);
