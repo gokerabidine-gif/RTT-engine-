@@ -45,10 +45,23 @@ The existing Vulkan backend is a useful starting point, but it is not an Android
 
 - `rhi/RHIVulkan.cpp` includes GLFW and uses `glfwInit`, `glfwVulkanSupported`, `glfwCreateWindow`, `glfwGetRequiredInstanceExtensions`, `glfwCreateWindowSurface`, and GLFW framebuffer-size queries. Android must instead obtain and track an Android native window and create a `VkSurfaceKHR` using the Android surface extension.
 - Instance creation currently asks GLFW for its extension list and hardcodes Vulkan API 1.3. Android needs explicit Android WSI extensions and a runtime API/extension/feature check.
-- Device creation unconditionally enables Vulkan 1.2 descriptor-indexing/update-after-bind features and Vulkan 1.3 dynamic-rendering/synchronization2 plus timeline semaphores. The backend does not first query that complete feature set and reject unsupported devices with a useful diagnostic.
-- The backend assumes a graphics+present queue is found, then immediately indexes the physical-device list. Android initialization must safely handle zero devices, no present-capable queue, surface format changes, and Activity pause/resume.
+- Device creation requests Vulkan 1.2 descriptor-indexing/update-after-bind features and Vulkan 1.3 dynamic-rendering/synchronization2 plus timeline semaphores. The android-port branch now queries these requested features and rejects unsupported devices with diagnostics; device/driver compatibility still needs an NDK build and physical-device test.
+- The android-port branch now checks for zero physical devices, verifies a graphics+present queue, and checks swapchain extension/surface format/present-mode/usage support. Activity pause/resume and surface recreation remain unimplemented.
 - The Vulkan backend has offscreen scene-rendering and swapchain-scene APIs, but the existing main editor/engine entry points and many engine render systems still call desktop GL directly. A working Vulkan swapchain is therefore not proof that the full RTT world renderer has been ported.
 - The current Vulkan source describes parts of its shader/data path as GLSL 4.6/bindless. Shader compilation, descriptor limits, texture indexing, compute dispatch limits, and memory behavior must be validated against the actual Android GPU before claiming feature parity.
+
+
+## Native input groundwork (android-port branch)
+
+The android-port branch now has a platform-neutral input-event path in editor/input_manager.h/.cpp:
+
+- initializePlatform() initializes the input manager without a GLFW window.
+- update(float deltaSeconds) advances input state without polling GLFW or reading the GLFW clock.
+- injectKeyState, injectPointerButton, injectPointerPosition, and injectScroll queue native events.
+- Queued events are applied after the previous-frame snapshot, preserving press/release edges and held-key timing.
+- The existing desktop initialize(GLFWwindow*) and no-argument update() remain available; the desktop path still polls GLFW and uses its clock.
+
+This is only an input-core seam. There is not yet an Android AInputEvent/MotionEvent adapter, Android ImGui backend, native Activity loop, or ANativeWindow Vulkan surface. No gameplay bindings or movement/physics code were changed. The change has been inspected in source but has not been compiled or tested.
 
 ## Immediate next implementation boundary
 
